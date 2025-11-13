@@ -1,0 +1,158 @@
+# Urban Flood Detection System Configuration
+
+# Project Settings
+project:
+  name: "Urban Flood Detection"
+  version: "1.0.0"
+  description: "Automated urban flood detection using optical imagery"
+
+# Google Earth Engine Settings
+gee:
+  satellite: "sentinel2" # Options: sentinel2, landsat8, landsat9
+  max_cloud_cover: 80 # INCREASED: Maximum cloud cover percentage (0-100) - more lenient for flood periods
+  apply_cloud_mask: true
+  composite_method: "median" # Options: median, mean, min, max, mosaic
+
+# Study Area (Region of Interest)
+roi:
+  # Format: [[min_lon, min_lat], [max_lon, max_lat]]
+  coordinates: [[68.1726, 27.5165], [68.2453, 27.5928]]
+  name: "Pakistan_Flood_Area"
+  epsg: "EPSG:4326"
+
+# Date Range
+dates:
+  # PEAK Pakistan Floods 2022: August-September period
+  # Using broader range to capture available imagery
+  start_date: "2022-08-01" # Expanded: Start of August  
+  end_date: "2022-09-15" # Expanded: Mid-September
+  date_buffer_days: 5 # For single date queries
+
+  # For comparison/validation, use these baseline dates:
+  baseline_start: "2022-05-01" # Pre-flood baseline
+  baseline_end: "2022-05-31"
+
+# Spectral Indices Thresholds
+# OPTIMIZED FOR URBAN FLOOD DETECTION (Pakistan 2022 floods)
+thresholds:
+  # PRIMARY DETECTION (MNDWI-focused for urban floods)
+  mndwi: -0.2 # Water if > threshold - VERY LOW for muddy/turbid urban floodwater
+  ndwi: -0.05 # Water if > threshold - VERY LOW as secondary indicator
+  ndvi_max: 0.2 # Water if < threshold (inverse - exclude vegetation)
+  awei: -0.3 # Water if > threshold - VERY LOW for shallow/turbid urban water
+  ndbi: -0.3 # Urban if > threshold - VERY LOW to capture all urban areas
+
+  # Confidence thresholds for hybrid method
+  confidence_threshold: 0.25 # LOWERED from 0.4 for better capture (MNDWI-weighted)
+  high_confidence: 0.6 # High confidence detection threshold
+
+  # Index weights for hybrid method (MNDWI-DOMINANT for urban floods)
+  weights:
+    mndwi: 0.65 # INCREASED from 0.35 - PRIMARY indicator for urban water
+    ndwi: 0.15 # DECREASED from 0.25 - Secondary support
+    awei: 0.10 # DECREASED from 0.25 - Shadow suppression
+    ndvi: 0.07 # Vegetation exclusion
+    ndbi: 0.03 # Urban context (minimal weight)
+
+  # Temporal change thresholds
+  change_threshold: 0.12 # LOWERED from 0.15 - Minimum MNDWI change to consider as flood
+
+# Flood Detection Parameters
+flood_detection:
+  method: "hybrid" # Options: mndwi, ndwi, awei, multi_index, hybrid (RECOMMENDED)
+  combination_method: "weighted" # Options: and, or, majority, weighted (BEST)
+  min_water_area_sqm: 100 # Minimum area to reduce noise (was 50)
+  urban_focus: true # ENABLED: Focus on urban areas for better detection
+  exclude_permanent_water: true # ENABLED: Remove rivers/canals to show ONLY flooding
+  permanent_water_method: "temporal" # Options: temporal, jrc, manual
+  apply_morphology: true # Apply morphological operations to clean masks
+  morphology_kernel: 5 # ENHANCED: Larger kernel for smoother results (5px = 50m smoothing radius)
+  morphology_iterations: 3 # ENHANCED: More iterations for better smoothness
+  apply_majority_filter: true # ADDED: Apply 3x3 majority filter for edge smoothing
+  apply_gaussian_smoothing: true # ADDED: Apply Gaussian smoothing for natural boundaries
+
+# Processing Settings
+processing:
+  use_gpu: true
+  batch_size: 16
+  num_workers: 4
+  scale: 10 # RESTORED to 10m for Sentinel-2 native resolution (CRITICAL for accuracy)
+  max_pixels: 1000000000 # Maximum pixels for GEE operations
+
+  # Enhanced processing options
+  use_temporal_comparison: true # Compare with pre-flood baseline
+  use_terrain_correction: false # Terrain shadow removal (disable if flat terrain)
+  use_texture_features: true # Add texture analysis for better urban water detection
+
+# GPU Settings (if available)
+gpu:
+  device: "cuda" # Options: cuda, cpu
+  mixed_precision: false
+  memory_fraction: 0.8
+
+# Validation Settings
+validation:
+  enabled: false
+  ground_truth_file: null # Path to validation shapefile
+  metrics: ["accuracy", "precision", "recall", "f1", "iou"]
+  confusion_matrix: true
+
+# Visualization Settings
+visualization:
+  create_maps: true
+  map_zoom: 12
+  tile_layer: "cartodbpositron" # Options: OpenStreetMap, cartodbpositron, etc.
+
+  # RGB visualization parameters
+  rgb_vis:
+    bands: ["B4", "B3", "B2"] # Red, Green, Blue for Sentinel-2
+    min: 0
+    max: 3000
+    gamma: 1.4
+
+  # Flood visualization
+  flood_vis:
+    color: "#0000FF" # Blue for water
+    opacity: 0.7
+
+  # Export formats
+  export_formats: ["html", "png", "geotiff"]
+
+# Output Settings
+output:
+  base_dir: "outputs"
+  create_timestamp_folder: true
+  save_intermediate: false # Save intermediate processing steps
+
+  # Sub-directories
+  maps_dir: "maps"
+  data_dir: "data"
+  reports_dir: "reports"
+  figures_dir: "figures"
+
+  # File naming
+  prefix: "flood_detection"
+  include_date: true
+
+# Logging Settings
+logging:
+  level: "INFO" # Options: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  log_to_file: true
+  log_dir: "logs"
+  log_format: "{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}"
+  rotation: "10 MB" # Log file rotation size
+  retention: "1 week" # Keep logs for 1 week
+
+# Cache Settings
+cache:
+  enabled: true
+  cache_dir: "cache"
+  max_size_gb: 5
+  expire_days: 7
+
+# Advanced Options
+advanced:
+  parallel_processing: true
+  memory_efficient_mode: false
+  debug_mode: false
+  profile_performance: false
